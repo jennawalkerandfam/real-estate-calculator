@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Real Estate Leverage Calculator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f3; color: #1a1a1a; min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 820px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 500; margin-bottom: 1.5rem; color: #1a1a1a; }
+  .section-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: #888; margin-bottom: 10px; }
+  .card { background: #fff; border: 0.5px solid rgba(0,0,0,0.12); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 12px; }
+  .card-muted { background: #f5f5f3; border: 0.5px solid rgba(0,0,0,0.08); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 12px; }
+  .metric-strip { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
+  .metric-strip-top { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 10px; }
+  .metric { background: #f5f5f3; border-radius: 8px; padding: 12px 14px; }
+  .metric-label { font-size: 11px; color: #666; margin-bottom: 4px; }
+  .metric-value { font-size: 20px; font-weight: 500; color: #1a1a1a; }
+  .metric-value.green { color: #0F6E56; }
+  .metric-value.amber { color: #854F0B; }
+  .metric-value.blue { color: #185FA5; }
+  .metric-value.red { color: #A32D2D; }
+  .asset-row { display: grid; grid-template-columns: 2fr 1.4fr 90px 80px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .income-row { display: grid; grid-template-columns: 2fr 1.4fr 80px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  input[type="text"], input[type="number"] {
+    padding: 6px 10px; background: #f5f5f3; border: 0.5px solid rgba(0,0,0,0.12);
+    border-radius: 8px; color: #1a1a1a; font-size: 13px; font-family: inherit; width: 100%;
+  }
+  input:focus { outline: none; border-color: rgba(0,0,0,0.35); }
+  .pct-wrap { position: relative; }
+  .pct-wrap input { padding-right: 22px; }
+  .pct-symbol { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 12px; color: #aaa; pointer-events: none; }
+  .dollar-wrap { position: relative; }
+  .dollar-wrap input { padding-left: 18px; }
+  .dollar-symbol { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 12px; color: #aaa; pointer-events: none; }
+  .remove-btn { background: none; border: 0.5px solid rgba(0,0,0,0.12); border-radius: 8px; color: #888; cursor: pointer; font-size: 16px; padding: 6px; text-align: center; line-height: 1; width: 100%; font-family: inherit; }
+  .remove-btn:hover { background: #fff0f0; color: #A32D2D; border-color: #f09595; }
+  .add-btn { background: none; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 8px; color: #555; cursor: pointer; font-size: 13px; padding: 6px 14px; margin-top: 4px; font-family: inherit; }
+  .add-btn:hover { background: #f5f5f3; }
+  .leverage-row { display: flex; align-items: center; gap: 14px; }
+  .leverage-row input[type="range"] { flex: 1; accent-color: #1a1a1a; }
+  .leverage-value { font-size: 22px; font-weight: 500; min-width: 52px; text-align: right; }
+  .prop-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+  .prop-table th { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: #888; padding: 0 6px 10px; text-align: left; border-bottom: 0.5px solid rgba(0,0,0,0.1); }
+  .prop-table td { padding: 9px 6px; border-bottom: 0.5px solid rgba(0,0,0,0.08); color: #1a1a1a; vertical-align: middle; }
+  .prop-table tr:last-child td { border-bottom: none; }
+  .prop-table th:last-child, .prop-table td:last-child { text-align: right; }
+  .income-badge { display: inline-block; background: #E1F5EE; color: #085041; border-radius: 8px; padding: 3px 7px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .loss-badge { display: inline-block; background: #FCEBEB; color: #791F1F; border-radius: 8px; padding: 3px 7px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .no-props { text-align: center; padding: 24px; color: #aaa; font-size: 13px; border: 0.5px dashed rgba(0,0,0,0.15); border-radius: 8px; margin-top: 8px; }
+  .divider { border: none; border-top: 0.5px solid rgba(0,0,0,0.1); margin: 16px 0; }
+  .prop-add-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+  .prop-add-row input { flex: 2; min-width: 90px; }
+  .prop-add-row input.short { flex: 1; min-width: 70px; }
+  .primary-btn { background: #1a1a1a; color: #fff; border: none; border-radius: 8px; padding: 7px 16px; font-size: 13px; font-family: inherit; cursor: pointer; white-space: nowrap; }
+  .primary-btn:hover { opacity: 0.8; }
+  .total-row td { font-weight: 500; border-top: 0.5px solid rgba(0,0,0,0.2) !important; border-bottom: none !important; padding-top: 12px; }
+  .col-header-row { display: grid; grid-template-columns: 2fr 1.4fr 90px 80px; gap: 8px; margin-bottom: 4px; }
+  .col-header-row-income { display: grid; grid-template-columns: 2fr 1.4fr 80px; gap: 8px; margin-bottom: 4px; }
+  .col-header-label { font-size: 11px; color: #aaa; text-transform: uppercase; letter-spacing: 0.06em; padding-left: 10px; }
+  .section-tag { display: inline-block; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; padding: 2px 8px; border-radius: 8px; margin-left: 8px; vertical-align: middle; }
+  .tag-cash { background: #E1F5EE; color: #085041; }
+  .tag-lev { background: #FAEEDA; color: #633806; }
+  .tag-other { background: #E6F1FB; color: #0C447C; }
+  .total-income-bar { background: #f5f5f3; border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .total-income-label { font-size: 12px; color: #666; }
+  .total-income-value { font-size: 28px; font-weight: 500; color: #0F6E56; }
+  .total-income-breakdown { font-size: 11px; color: #aaa; margin-top: 2px; }
+  @media (max-width: 600px) {
+    .metric-strip { grid-template-columns: repeat(2, 1fr); }
+    .asset-row { grid-template-columns: 1fr 1fr; }
+    .asset-row input:nth-child(3), .asset-row button { grid-column: span 1; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Real estate leverage calculator</h1>
+
+  <div class="metric-strip-top">
+    <div class="metric"><div class="metric-label">Available purchasing power</div><div class="metric-value amber" id="m-deploy">$0</div></div>
+    <div class="metric"><div class="metric-label">Leveraged equity</div><div class="metric-value" id="m-lev-equity">$0</div></div>
+    <div class="metric"><div class="metric-label">Cash equity</div><div class="metric-value blue" id="m-cash-equity">$0</div></div>
+    <div class="metric"><div class="metric-label">Committed down payments</div><div class="metric-value red" id="m-downs">$0</div></div>
+  </div>
+  <div class="metric-strip">
+    <div class="metric"><div class="metric-label">Net property income</div><div class="metric-value blue" id="m-prop-net">$0</div></div>
+    <div class="metric"><div class="metric-label">Other income</div><div class="metric-value green" id="m-other">$0</div></div>
+    <div class="metric"><div class="metric-label">Total monthly income</div><div class="metric-value green" id="m-total">$0</div></div>
+    <div class="metric"><div class="metric-label">Total assets</div><div class="metric-value" id="m-total-assets">$0</div></div>
+  </div>
+
+  <div class="total-income-bar">
+    <div>
+      <div class="total-income-label">Combined monthly income</div>
+      <div class="total-income-breakdown" id="income-breakdown">Properties $0 + Other income $0</div>
+    </div>
+    <div class="total-income-value" id="total-income-big">$0</div>
+  </div>
+
+  <div class="card-muted">
+    <div style="font-size:12px;color:#666;line-height:1.8;">
+      Leveraged equity: <span id="deploy-lev-pill" style="font-weight:500;color:#1a1a1a;">$0</span>
+      &nbsp;+&nbsp; Cash equity: <span id="deploy-cash-pill" style="font-weight:500;color:#0F6E56;">$0</span>
+      &nbsp;=&nbsp; Total equity: <span id="deploy-total-pill" style="font-weight:500;color:#185FA5;">$0</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Leveraged assets <span class="section-tag tag-lev">subject to LTV</span></div>
+    <div class="col-header-row">
+      <div class="col-header-label">Asset name</div>
+      <div class="col-header-label">Current value ($)</div>
+      <div class="col-header-label">Deploy %</div>
+      <div></div>
+    </div>
+    <div id="asset-list"></div>
+    <button class="add-btn" onclick="addAsset()">+ Add leveraged asset</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:0.5px solid rgba(0,0,0,0.08);">
+      <span style="font-size:11px;color:#aaa;text-transform:uppercase;letter-spacing:0.06em;">Total leveraged assets</span>
+      <span style="font-size:14px;font-weight:500;color:#1a1a1a;" id="total-lev-assets">$0</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Cash assets <span class="section-tag tag-cash">100% deployable</span></div>
+    <div class="col-header-row">
+      <div class="col-header-label">Asset name</div>
+      <div class="col-header-label">Amount ($)</div>
+      <div class="col-header-label">Deploy %</div>
+      <div></div>
+    </div>
+    <div id="cash-list"></div>
+    <button class="add-btn" onclick="addCash()">+ Add cash asset</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:0.5px solid rgba(0,0,0,0.08);">
+      <span style="font-size:11px;color:#aaa;text-transform:uppercase;letter-spacing:0.06em;">Total cash assets</span>
+      <span style="font-size:14px;font-weight:500;color:#185FA5;" id="total-cash-assets">$0</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">LTV leverage <span style="font-size:11px;color:#aaa;font-weight:400;text-transform:none;letter-spacing:0;">(applies to leveraged assets only)</span></div>
+    <div class="leverage-row">
+      <span style="font-size:13px;color:#666;">Borrow</span>
+      <input type="range" id="leverage" min="0" max="90" step="1" value="70" oninput="onLeverageChange(this.value)" />
+      <div class="leverage-value"><span id="lev-val">70</span>%</div>
+    </div>
+    <div style="margin-top:10px;font-size:12px;color:#666;line-height:1.6;" id="lev-desc"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Target properties</div>
+    <div id="prop-empty" class="no-props">No properties added yet. Use the form below.</div>
+    <div id="prop-table-wrap" style="display:none;overflow-x:auto;">
+      <table class="prop-table">
+        <thead>
+          <tr>
+            <th style="width:18%">Property</th>
+            <th style="width:12%">Price</th>
+            <th style="width:10%">Down</th>
+            <th style="width:9%">Cap %</th>
+            <th style="width:11%">Gross/mo</th>
+            <th style="width:13%">Debt/mo</th>
+            <th style="width:12%">Net/mo</th>
+            <th style="width:8%">CoC %</th>
+            <th style="width:7%"></th>
+          </tr>
+        </thead>
+        <tbody id="prop-tbody"></tbody>
+        <tfoot id="prop-tfoot"></tfoot>
+      </table>
+    </div>
+    <hr class="divider" />
+    <div class="section-label" style="margin-bottom:8px;">Add a property</div>
+    <div class="prop-add-row">
+      <input type="text" id="new-name" placeholder="Name or address" />
+      <input type="number" id="new-price" placeholder="Purchase price" class="short" min="0" step="10000" />
+      <input type="number" id="new-cap" placeholder="Cap rate %" class="short" min="0" max="30" step="0.1" />
+      <input type="number" id="new-debt" placeholder="Debt/mo ($)" class="short" min="0" step="100" />
+      <button class="primary-btn" onclick="addProperty()">Add</button>
+    </div>
+  </div>
+
+  <div style="background:#f5f5f3;border-radius:10px;padding:14px 16px;margin-bottom:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:12px;color:#666;">Combined total assets (including properties)</span>
+      <span style="font-size:18px;font-weight:500;color:#1a1a1a;" id="total-all-assets">$0</span>
+    </div>
+    <div style="display:flex;gap:16px;margin-top:8px;flex-wrap:wrap;">
+      <span style="font-size:11px;color:#aaa;">Leveraged assets: <span id="total-bar-lev" style="color:#1a1a1a;font-weight:500;">$0</span></span>
+      <span style="font-size:11px;color:#aaa;">+ Cash: <span id="total-bar-cash" style="color:#185FA5;font-weight:500;">$0</span></span>
+      <span style="font-size:11px;color:#aaa;">+ Properties: <span id="total-bar-props" style="color:#0F6E56;font-weight:500;">$0</span></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Other income <span class="section-tag tag-other">added to monthly total</span></div>
+    <div class="col-header-row-income">
+      <div class="col-header-label">Income source</div>
+      <div class="col-header-label">Monthly amount ($)</div>
+      <div></div>
+    </div>
+    <div id="other-income-list"></div>
+    <button class="add-btn" onclick="addOtherIncome()">+ Add income source</button>
+  </div>
+
+</div>
+
+<script>
+const STORAGE_KEY = 'recalc_v5';
+
+let assets = [], cashAssets = [], properties = [], otherIncome = [];
+let leverage = 70;
+let nextAssetId = 1, nextCashId = 1, nextPropId = 1, nextOtherId = 1;
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ assets, cashAssets, properties, otherIncome, leverage, nextAssetId, nextCashId, nextPropId, nextOtherId }));
+}
+
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try {
+      const s = JSON.parse(raw);
+      assets = s.assets || []; cashAssets = s.cashAssets || [];
+      properties = s.properties || []; otherIncome = s.otherIncome || [];
+      leverage = s.leverage ?? 70;
+      nextAssetId = s.nextAssetId || 1; nextCashId = s.nextCashId || 1;
+      nextPropId = s.nextPropId || 1; nextOtherId = s.nextOtherId || 1;
+      document.getElementById('leverage').value = leverage;
+      return;
+    } catch(e) {}
+  }
+  assets = [{ id:1, name:'Primary residence', value:500000, pct:70 }, { id:2, name:'Investment account', value:250000, pct:100 }];
+  cashAssets = [{ id:1, name:'Savings / checking', value:50000, pct:100 }];
+  otherIncome = [{ id:1, name:'W2 / salary', value:8000 }];
+  nextAssetId = 3; nextCashId = 2; nextOtherId = 2;
+}
+
+function fmt(n) {
+  n = Math.round(n);
+  if (Math.abs(n) >= 1000000) return '$' + (n/1000000).toFixed(2) + 'M';
+  return '$' + n.toLocaleString();
+}
+
+// Total equity available (leveraged assets + cash, each × deploy%)
+function totalEquityAvailable() {
+  const lev = assets.reduce((s,a) => s+(parseFloat(a.value)||0)*((parseFloat(a.pct)||0)/100), 0);
+  const cash = cashAssets.reduce((s,a) => s+(parseFloat(a.value)||0)*((parseFloat(a.pct)||0)/100), 0);
+  return lev + cash;
+}
+// How much of that equity is already spoken for as down payments
+function downPayment(p) {
+  if (p.down !== null && p.down !== undefined && p.down !== '') return parseFloat(p.down)||0;
+  return (parseFloat(p.price)||0)*(1-leverage/100);
+}
+function totalDownCommitted() { return properties.reduce((s,p)=>s+downPayment(p),0); }
+// Remaining equity not yet committed
+function equityRemaining() { return Math.max(0, totalEquityAvailable()-totalDownCommitted()); }
+// Purchasing power = remaining equity leveraged up
+function totalDeploy() { return leverage<100 ? equityRemaining()/(1-leverage/100) : equityRemaining(); }
+// For display breakdown
+function deployedLevBase() { return assets.reduce((s,a) => s+(parseFloat(a.value)||0)*((parseFloat(a.pct)||0)/100), 0); }
+function deployedCashBase() { return cashAssets.reduce((s,a) => s+(parseFloat(a.value)||0)*((parseFloat(a.pct)||0)/100), 0); }
+function grossMonthly(p) { return (parseFloat(p.price)||0)*((parseFloat(p.cap)||0)/100)/12; }
+function debtMonthly(p) { return parseFloat(p.debt)||0; }
+function netMonthly(p) { return grossMonthly(p)-debtMonthly(p); }
+function cocReturn(p) { const d=downPayment(p); return d>0?(netMonthly(p)*12/d)*100:0; }
+function totalPropNet() { return properties.reduce((s,p)=>s+netMonthly(p),0); }
+function totalOther() { return otherIncome.reduce((s,o)=>s+(parseFloat(o.value)||0),0); }
+function totalMonthly() { return totalPropNet()+totalOther(); }
+
+function updateMetrics() {
+  const tLev=assets.reduce((s,a)=>s+(parseFloat(a.value)||0),0);
+  const tCashTotal=cashAssets.reduce((s,a)=>s+(parseFloat(a.value)||0),0);
+  const tProps=properties.reduce((s,p)=>s+(parseFloat(p.price)||0),0);
+  const tlEl=document.getElementById("total-lev-assets"); if(tlEl) tlEl.textContent=fmt(tLev);
+  const tcEl=document.getElementById("total-cash-assets"); if(tcEl) tcEl.textContent=fmt(tCashTotal);
+  const taEl=document.getElementById("total-all-assets"); if(taEl) taEl.textContent=fmt(tLev+tCashTotal+tProps);
+  const tbLev=document.getElementById("total-bar-lev"); if(tbLev) tbLev.textContent=fmt(tLev);
+  const tbCash=document.getElementById("total-bar-cash"); if(tbCash) tbCash.textContent=fmt(tCashTotal);
+  const tbProps=document.getElementById("total-bar-props"); if(tbProps) tbProps.textContent=fmt(tProps);
+  const teq=totalEquityAvailable(), tdc=totalDownCommitted(), er=equityRemaining(), td=totalDeploy();
+  const levBase=deployedLevBase(), cashBase=deployedCashBase();
+  const pn=totalPropNet(), ot=totalOther(), tot=totalMonthly();
+  document.getElementById('m-deploy').textContent = fmt(td);
+  document.getElementById('m-lev-equity').textContent = fmt(levBase);
+  document.getElementById('m-cash-equity').textContent = fmt(cashBase);
+  document.getElementById('m-downs').textContent = fmt(tdc);
+  const maEl=document.getElementById('m-total-assets'); if(maEl) maEl.textContent=fmt(tLev+tCashTotal);
+  document.getElementById('m-prop-net').textContent = fmt(pn);
+  document.getElementById('m-other').textContent = fmt(ot);
+  document.getElementById('m-total').textContent = fmt(tot);
+  document.getElementById('total-income-big').textContent = fmt(tot);
+  document.getElementById('income-breakdown').textContent = 'Properties ' + fmt(pn) + ' + Other income ' + fmt(ot);
+  document.getElementById('deploy-lev-pill').textContent = fmt(levBase);
+  document.getElementById('deploy-cash-pill').textContent = fmt(cashBase);
+  document.getElementById('deploy-total-pill').textContent = fmt(teq);
+  document.getElementById('lev-val').textContent = leverage;
+  document.getElementById('lev-desc').innerHTML = 'Total equity: ' + fmt(levBase) + ' (leveraged) + ' + fmt(cashBase) + ' (cash) = <b>' + fmt(teq) + '</b>. Committed downs: <b>&minus;' + fmt(tdc) + '</b>. Remaining equity: <b>' + fmt(er) + '</b> &rarr; <b>' + fmt(td) + '</b> purchasing power at ' + leverage + '% LTV.';
+}
+
+function renderAssets() {
+  const list = document.getElementById('asset-list'); list.innerHTML = '';
+  assets.forEach(a => {
+    const row = document.createElement('div'); row.className = 'asset-row';
+    row.innerHTML =
+      `<input type="text" value="${a.name}" placeholder="Asset name" oninput="updateAssetName(${a.id},this.value)" />`+
+      `<input type="number" value="${a.value}" placeholder="Value" min="0" step="1000" oninput="updateAssetValue(${a.id},this.value)" />`+
+      `<div class="pct-wrap"><input type="number" value="${a.pct}" min="0" max="100" step="1" oninput="assetPct(${a.id},this.value)" /><span class="pct-symbol">%</span></div>`+
+      `<button class="remove-btn" onclick="removeAsset(${a.id})">×</button>`;
+    list.appendChild(row);
+  });
+  updateMetrics();
+}
+
+function renderCash() {
+  const list = document.getElementById('cash-list'); list.innerHTML = '';
+  cashAssets.forEach(a => {
+    const row = document.createElement('div'); row.className = 'asset-row';
+    row.innerHTML =
+      `<input type="text" value="${a.name}" placeholder="Cash asset name" oninput="updateCashName(${a.id},this.value)" />`+
+      `<input type="number" value="${a.value}" placeholder="Amount" min="0" step="1000" oninput="updateCashValue(${a.id},this.value)" />`+
+      `<div class="pct-wrap"><input type="number" value="${a.pct}" min="0" max="100" step="1" oninput="cashPct(${a.id},this.value)" /><span class="pct-symbol">%</span></div>`+
+      `<button class="remove-btn" onclick="removeCash(${a.id})">×</button>`;
+    list.appendChild(row);
+  });
+  updateMetrics();
+}
+
+function renderOtherIncome() {
+  const list = document.getElementById('other-income-list'); list.innerHTML = '';
+  otherIncome.forEach(o => {
+    const row = document.createElement('div'); row.className = 'income-row';
+    row.innerHTML =
+      `<input type="text" value="${o.name}" placeholder="e.g. W2 salary, dividends, side business" oninput="updateOtherName(${o.id},this.value)" />`+
+      `<div class="dollar-wrap"><input type="number" value="${o.value}" placeholder="Monthly amount" min="0" step="100" oninput="updateOtherValue(${o.id},this.value)" /><span class="dollar-symbol">$</span></div>`+
+      `<button class="remove-btn" onclick="removeOther(${o.id})">×</button>`;
+    list.appendChild(row);
+  });
+  updateMetrics();
+}
+
+function netBadge(n) {
+  const label = fmt(n)+'/mo';
+  return n>=0?`<span class="income-badge">${label}</span>`:`<span class="loss-badge">${label}</span>`;
+}
+
+function updatePropDisplayCells(p) {
+  const tr = document.querySelector(`tr[data-prop-id="${p.id}"]`);
+  if (!tr) return;
+  const net=netMonthly(p), coc=cocReturn(p);
+  const downInput = tr.querySelector('.cell-down input');
+  if (downInput && document.activeElement !== downInput) {
+    downInput.value = downPayment(p) || '';
+  }
+  tr.querySelector('.cell-gross').textContent = fmt(grossMonthly(p));
+  tr.querySelector('.cell-net').innerHTML = netBadge(net);
+  const cocEl = tr.querySelector('.cell-coc');
+  cocEl.textContent = coc.toFixed(1)+'%';
+  cocEl.style.color = coc>=0?'#0F6E56':'#A32D2D';
+}
+
+function updatePropTotals() {
+  const tfoot = document.getElementById('prop-tfoot');
+  if (!tfoot) return;
+  const tDown=properties.reduce((s,p)=>s+downPayment(p),0);
+  const tGross=properties.reduce((s,p)=>s+grossMonthly(p),0);
+  const tDebt=properties.reduce((s,p)=>s+debtMonthly(p),0);
+  const tNet=totalPropNet();
+  tfoot.innerHTML=`<tr class="total-row"><td colspan="2" style="color:#888;font-size:11px;">Totals</td><td>${fmt(tDown)}</td><td></td><td style="color:#888;">${fmt(tGross)}</td><td style="color:#A32D2D;">${fmt(tDebt)}</td><td style="text-align:right;">${netBadge(tNet)}</td><td></td><td></td></tr>`;
+}
+
+function renderProperties() {
+  const tbody=document.getElementById('prop-tbody'), tfoot=document.getElementById('prop-tfoot');
+  const empty=document.getElementById('prop-empty'), wrap=document.getElementById('prop-table-wrap');
+  if (properties.length===0) { empty.style.display=''; wrap.style.display='none'; updateMetrics(); return; }
+  empty.style.display='none'; wrap.style.display='';
+  tbody.innerHTML='';
+  properties.forEach(p => {
+    const net=netMonthly(p), coc=cocReturn(p);
+    const tr=document.createElement('tr');
+    tr.setAttribute('data-prop-id', p.id);
+    tr.innerHTML=
+      `<td><input type="text" value="${p.name}" placeholder="Name" onchange="updateProp(${p.id},'name',this.value)" /></td>`+
+      `<td><input type="number" value="${p.price||''}" placeholder="0" min="0" step="1" onchange="updateProp(${p.id},'price',this.value)" /></td>`+
+      `<td class="cell-down"><div class="dollar-wrap"><input type="number" value="${p.down!==null&&p.down!==undefined&&p.down!==''?p.down:downPayment(p)||''}" placeholder="${fmt(downPayment(p))}" min="0" step="1" onchange="updateProp(${p.id},'down',this.value)" /><span class="dollar-symbol">$</span></div></td>`+
+      `<td><div class="pct-wrap"><input type="number" value="${p.cap||''}" placeholder="0" min="0" max="30" step="0.01" onchange="updateProp(${p.id},'cap',this.value)" /><span class="pct-symbol">%</span></div></td>`+
+      `<td class="cell-gross" style="color:#888;">${fmt(grossMonthly(p))}</td>`+
+      `<td><div class="dollar-wrap"><input type="number" value="${p.debt||''}" placeholder="0" min="0" step="1" onchange="updateProp(${p.id},'debt',this.value)" /><span class="dollar-symbol">$</span></div></td>`+
+      `<td class="cell-net" style="text-align:right;">${netBadge(net)}</td>`+
+      `<td class="cell-coc" style="text-align:right;font-size:11px;color:${coc>=0?'#0F6E56':'#A32D2D'};">${coc.toFixed(1)}%</td>`+
+      `<td style="text-align:right;"><button class="remove-btn" onclick="removeProp(${p.id})">×</button></td>`;
+    tbody.appendChild(tr);
+  });
+  updatePropTotals();
+  updateMetrics();
+}
+
+function persist(fn) { return (...args) => { fn(...args); saveState(); }; }
+
+function addAsset() { assets.push({id:nextAssetId++,name:'',value:'',pct:100}); renderAssets(); saveState(); }
+function removeAsset(id) { assets=assets.filter(a=>a.id!==id); renderAssets(); renderProperties(); saveState(); }
+function updateAssetName(id,v) { const a=assets.find(x=>x.id===id); if(a) a.name=v; updateMetrics(); saveState(); }
+function updateAssetValue(id,v) { const a=assets.find(x=>x.id===id); if(a) a.value=parseFloat(v)||0; updateMetrics(); renderProperties(); saveState(); }
+function assetPct(id,v) { const a=assets.find(x=>x.id===id); if(a) a.pct=Math.min(100,Math.max(0,parseFloat(v)||0)); updateMetrics(); saveState(); }
+
+function addCash() { cashAssets.push({id:nextCashId++,name:'',value:'',pct:100}); renderCash(); saveState(); }
+function removeCash(id) { cashAssets=cashAssets.filter(a=>a.id!==id); renderCash(); saveState(); }
+function updateCashName(id,v) { const a=cashAssets.find(x=>x.id===id); if(a) a.name=v; updateMetrics(); saveState(); }
+function updateCashValue(id,v) { const a=cashAssets.find(x=>x.id===id); if(a) a.value=parseFloat(v)||0; updateMetrics(); saveState(); }
+function cashPct(id,v) { const a=cashAssets.find(x=>x.id===id); if(a) a.pct=Math.min(100,Math.max(0,parseFloat(v)||0)); updateMetrics(); saveState(); }
+
+function addOtherIncome() { otherIncome.push({id:nextOtherId++,name:'',value:''}); renderOtherIncome(); saveState(); }
+function removeOther(id) { otherIncome=otherIncome.filter(o=>o.id!==id); renderOtherIncome(); saveState(); }
+function updateOtherName(id,v) { const o=otherIncome.find(x=>x.id===id); if(o) o.name=v; updateMetrics(); saveState(); }
+function updateOtherValue(id,v) { const o=otherIncome.find(x=>x.id===id); if(o) o.value=parseFloat(v)||0; updateMetrics(); saveState(); }
+
+function onLeverageChange(v) { leverage=parseInt(v); renderProperties(); updateMetrics(); saveState(); }
+
+function addProperty() {
+  const name=document.getElementById('new-name').value.trim();
+  const price=parseFloat(document.getElementById('new-price').value)||0;
+  const cap=parseFloat(document.getElementById('new-cap').value)||0;
+  const debt=parseFloat(document.getElementById('new-debt').value)||0;
+  if(!name||!price) return;
+  properties.push({id:nextPropId++,name,price,cap,debt,down:null});
+  document.getElementById('new-name').value='';
+  document.getElementById('new-price').value='';
+  document.getElementById('new-cap').value='';
+  document.getElementById('new-debt').value='';
+  renderProperties(); saveState();
+}
+
+function removeProp(id) { properties=properties.filter(p=>p.id!==id); renderProperties(); saveState(); }
+function updateProp(id,field,v) {
+  const p=properties.find(x=>x.id===id);
+  if(!p) return;
+  if (field==='name') {
+    p[field] = v;
+  } else if (field==='down') {
+    p.down = v===''||v===null ? null : (parseFloat(v)||0);
+  } else {
+    p[field] = parseFloat(v)||0;
+    if (field==='price' && (p.down===null||p.down===undefined||p.down==='')) {
+      // auto-recalc placeholder shown in input, no stored change needed
+    }
+  }
+  updatePropDisplayCells(p);
+  updatePropTotals();
+  updateMetrics();
+  saveState();
+}
+
+loadState();
+renderAssets();
+renderCash();
+renderOtherIncome();
+renderProperties();
+</script>
+</body>
+</html>
